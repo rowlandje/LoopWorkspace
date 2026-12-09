@@ -225,21 +225,15 @@ jobs:
           # Remove the "#" sign from the beginning of the line below to activate:
           #curl https://github.com/loopnlearn/Loop/commit/d206432b024279ef710df462b20bd464cd9682d4.patch | git apply --directory=Loop -v --whitespace=fix
           
-          curl https://github.com/rowlandje/Loop/commit/281cc61dc561ef6ad3513ed8aeaa2c3f64fd6eff.patch | git apply --directory=Loop -v --whitespace=fix
-          curl https://github.com/rowlandje/Loop/commit/bae7fe0382df73c242f947099b9566f1335d0918.patch | git apply --directory=Loop -v --whitespace=fix
-          curl https://github.com/rowlandje/Loop/commit/8b7673c77608f3d39b33f6d30157225f8b9b2e34.patch | git apply --directory=Loop -v --whitespace=fix
-          curl https://github.com/rowlandje/Loop/commit/06e0511b79b5f0e1ad60997218bcafe69b3a5db6.patch | git apply --directory=Loop -v --whitespace=fix
-          curl https://github.com/rowlandje/Loop/commit/eb126612be065c2d8b968d8baed7cf941d8488ec.patch | git apply --directory=Loop -v --whitespace=fix
-          curl https://github.com/rowlandje/Loop/commit/9682c51aebeb12a32e88cb06d084bb031a13e25c.patch | git apply --directory=Loop -v --whitespace=fix
-          curl https://github.com/rowlandje/Loop/commit/05b9dc4d49b14d9dff5923700d69a5f1c6668adb.patch | git apply --directory=Loop -v --whitespace=fix
-          curl https://github.com/rowlandje/Loop/commit/9b5eb09b7194fa9b66b160c6592482612343e8a7.patch | git apply --directory=Loop -v --whitespace=fix
+          # Unified status chart gestures + SQLite recorder (Loop 3.14.15 upgrade only)
+          git apply --check --directory=Loop StatusTableViewController_3.14.15_custom.patch
+          git apply --directory=Loop -v --whitespace=fix StatusTableViewController_3.14.15_custom.patch
           curl https://github.com/rowlandje/Loop/commit/7c9d99dfd76ca630b27a91c617e884ee0601439b.patch | git apply --directory=Loop -v --whitespace=fix
           curl https://github.com/rowlandje/Loop/commit/739b9565df99d3b401efb637111131a84f916af6.patch | git apply --directory=Loop -v --whitespace=fix
           curl https://github.com/rowlandje/Loop/commit/9dd4038e5247b42e458e8a987950a731340b7ec2.patch | git apply --directory=Loop -v --whitespace=fix
           curl https://github.com/rowlandje/Loop/commit/2b463174d9eb2e94f8544401663f595b30f9ca97.patch | git apply --directory=Loop -v --whitespace=fix
           curl https://github.com/rowlandje/Loop/commit/9b924c5c3b14863ba4cc4942c16cc8c9e9b41b8e.patch | git apply --directory=Loop -v --whitespace=fix
           curl https://github.com/rowlandje/Loop/commit/1f56e4918404c793a0816c2e6660088c492b74e0.patch | git apply --directory=Loop -v --whitespace=fix
-          curl https://github.com/rowlandje/Loop/commit/984b185e2719279835e07586504661abba6a3215.patch | git apply --directory=Loop -v --whitespace=fix
           curl https://github.com/rowlandje/Loop/commit/f0ef100d0b0954877d6fd62df0f9e59d1ca7c8ac.patch | git apply --directory=Loop -v --whitespace=fix
           curl https://github.com/rowlandje/Loop/commit/16f27ab2bb7a7c6d95b9016d59acc70241e0fc05.patch | git apply --directory=Loop -v --whitespace=fix
 
