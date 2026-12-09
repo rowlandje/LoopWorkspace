@@ -1,0 +1,194 @@
+diff --git a/Loop/View Controllers/StatusTableViewController.swift b/Loop/View Controllers/StatusTableViewController.swift
+--- a/Loop/View Controllers/StatusTableViewController.swift
++++ b/Loop/View Controllers/StatusTableViewController.swift
+@@ -137,6 +137,11 @@
+             tableView.addGestureRecognizer(gestureRecognizer)
+         }
+ 
++        // Read-only chart navigation; only start a pan on chart rows.
++        tableView.addGestureRecognizer(chartPanGestureRecognizer)
++        tableView.addGestureRecognizer(chartResetGestureRecognizer)
++        tableView.addGestureRecognizer(chartDetailsDoubleTapGestureRecognizer)
++
+         tableView.estimatedRowHeight = 74
+ 
+         // Estimate an initial value
+@@ -198,6 +203,9 @@
+         deviceManager.analyticsServicesManager.didDisplayStatusScreen()
+ 
+         deviceManager.checkDeliveryUncertaintyState()
++
++        // Independently check the last six completed insulin-history days.
++        DailyInsulinHistoryRecorder.shared.check(doseStore: deviceManager.doseStore)
+     }
+ 
+     override func viewWillDisappear(_ animated: Bool) {
+@@ -230,6 +238,9 @@
+         didSet {
+             hudView?.loopCompletionHUD.assertTimer(active)
+             updateHUDActive()
++            if active {
++                DailyInsulinHistoryRecorder.shared.check(doseStore: deviceManager.doseStore)
++            }
+         }
+     }
+ 
+@@ -415,26 +426,98 @@
+     
+     private lazy var statusCharts = StatusChartsManager(colors: .primary, settings: .default, traitCollection: traitCollection)
+ 
++    // Eight-hour chart window, initially four hours history / four hours future.
++    // Negative offsets show older readings. Each horizontal swipe moves five hours.
++    private var chartTimeOffset: TimeInterval = 0
++    private let chartWindowHours = 8.0
++    private let chartSwipeHours = 5.0
++
++    private lazy var chartPanGestureRecognizer: UIPanGestureRecognizer = {
++        let gesture = UIPanGestureRecognizer(target: self, action: #selector(handleChartPan(_:)))
++        gesture.delegate = self
++        gesture.cancelsTouchesInView = false
++        return gesture
++    }()
++
++    // Two-finger tap resets to the live chart window without opening a detail screen.
++    private lazy var chartResetGestureRecognizer: UITapGestureRecognizer = {
++        let gesture = UITapGestureRecognizer(target: self, action: #selector(resetChartToNow(_:)))
++        gesture.numberOfTouchesRequired = 2
++        gesture.delegate = self
++        gesture.cancelsTouchesInView = false
++        return gesture
++    }()
++
++    // Open chart detail screens on a double tap, not a single tap.
++    private lazy var chartDetailsDoubleTapGestureRecognizer: UITapGestureRecognizer = {
++        let gesture = UITapGestureRecognizer(target: self, action: #selector(openChartDetails(_:)))
++        gesture.numberOfTapsRequired = 2
++        gesture.delegate = self
++        gesture.cancelsTouchesInView = false
++        return gesture
++    }()
++
+     override func createChartsManager() -> ChartsManager {
+         return statusCharts
+     }
+ 
+     private func updateChartDateRange() {
+-        // How far back should we show data? Use the screen size as a guide.
+-        let availableWidth = (refreshContext.newSize ?? tableView.bounds.size).width - charts.fixedHorizontalMargin
+-
+-        let totalHours = floor(Double(availableWidth / LoopConstants.minimumChartWidthPerHour))
+-        let futureHours = ceil(deviceManager.doseStore.longestEffectDuration.hours)
+-        let historyHours = max(LoopConstants.statusChartMinimumHistoryDisplay.hours, totalHours - futureHours)
+-
+-        let date = Date(timeIntervalSinceNow: -TimeInterval(hours: historyHours))
+-        let chartStartDate = Calendar.current.nextDate(after: date, matching: DateComponents(minute: 0), matchingPolicy: .strict, direction: .backward) ?? date
++        let date = Date(timeIntervalSinceNow: -TimeInterval(hours: 4) + chartTimeOffset)
++        let chartStartDate = Calendar.current.nextDate(
++            after: date,
++            matching: DateComponents(minute: 0),
++            matchingPolicy: .strict,
++            direction: .backward
++        ) ?? date
+         if charts.startDate != chartStartDate {
+             refreshContext.formUnion(RefreshContext.all)
+         }
+         charts.startDate = chartStartDate
+-        charts.maxEndDate = chartStartDate.addingTimeInterval(.hours(totalHours))
++        charts.maxEndDate = chartStartDate.addingTimeInterval(.hours(chartWindowHours))
+         charts.updateEndDate(charts.maxEndDate)
++    }
++
++    @objc private func handleChartPan(_ gesture: UIPanGestureRecognizer) {
++        guard gesture.state == .ended else { return }
++        let translation = gesture.translation(in: tableView)
++        guard abs(translation.x) >= 60 else { return }
++        let step = TimeInterval(hours: chartSwipeHours)
++        if translation.x > 0 {
++            chartTimeOffset -= step
++        } else {
++            chartTimeOffset = min(0, chartTimeOffset + step)
++        }
++        refreshContext.formUnion(RefreshContext.all)
++        reloadData(animated: false)
++    }
++
++    @objc private func resetChartToNow(_ gesture: UITapGestureRecognizer) {
++        guard gesture.state == .ended else { return }
++        chartTimeOffset = 0
++        refreshContext.formUnion(RefreshContext.all)
++        reloadData(animated: false)
++    }
++
++    @objc private func openChartDetails(_ gesture: UITapGestureRecognizer) {
++        guard gesture.state == .ended,
++              let indexPath = tableView.indexPathForRow(at: gesture.location(in: tableView)),
++              indexPath.section == Section.charts.rawValue else { return }
++        navigateToChartDetails(at: indexPath)
++    }
++
++    private func navigateToChartDetails(at indexPath: IndexPath) {
++        switch ChartRow(rawValue: indexPath.row) {
++        case .glucose:
++            if automaticDosingStatus.automaticDosingEnabled || !FeatureFlags.simpleBolusCalculatorEnabled {
++                performSegue(withIdentifier: PredictionTableViewController.className, sender: indexPath)
++            }
++        case .iob, .dose:
++            performSegue(withIdentifier: InsulinDeliveryTableViewController.className, sender: indexPath)
++        case .cob:
++            performSegue(withIdentifier: CarbAbsorptionViewController.className, sender: indexPath)
++        case .none:
++            break
++        }
+     }
+ 
+     override func reloadData(animated: Bool = false) {
+@@ -1348,16 +1431,8 @@
+                 }
+             }
+         case .charts:
+-            switch ChartRow(rawValue: indexPath.row)! {
+-            case .glucose:
+-                if automaticDosingStatus.automaticDosingEnabled || !FeatureFlags.simpleBolusCalculatorEnabled {
+-                    performSegue(withIdentifier: PredictionTableViewController.className, sender: indexPath)
+-                }
+-            case .iob, .dose:
+-                performSegue(withIdentifier: InsulinDeliveryTableViewController.className, sender: indexPath)
+-            case .cob:
+-                performSegue(withIdentifier: CarbAbsorptionViewController.className, sender: indexPath)
+-            }
++            // Single taps no longer open chart detail; use the double-tap gesture.
++            tableView.deselectRow(at: indexPath, animated: false)
+         }
+     }
+ 
+@@ -2308,3 +2383,30 @@
+         backgroundConfiguration?.cornerRadius = 0
+     }
+ }
++
++// MARK: - Chart navigation gesture filtering
++extension StatusTableViewController: UIGestureRecognizerDelegate {
++    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
++        guard gestureRecognizer === chartPanGestureRecognizer
++            || gestureRecognizer === chartResetGestureRecognizer
++            || gestureRecognizer === chartDetailsDoubleTapGestureRecognizer else { return true }
++
++        guard let indexPath = tableView.indexPathForRow(at: gestureRecognizer.location(in: tableView)),
++              indexPath.section == Section.charts.rawValue else { return false }
++
++        if gestureRecognizer === chartPanGestureRecognizer,
++           let pan = gestureRecognizer as? UIPanGestureRecognizer {
++            let velocity = pan.velocity(in: tableView)
++            return abs(velocity.x) > abs(velocity.y)
++        }
++        return true
++    }
++
++    func gestureRecognizer(
++        _ gestureRecognizer: UIGestureRecognizer,
++        shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
++    ) -> Bool {
++        return gestureRecognizer === chartPanGestureRecognizer
++            || otherGestureRecognizer === chartPanGestureRecognizer
++    }
++}
