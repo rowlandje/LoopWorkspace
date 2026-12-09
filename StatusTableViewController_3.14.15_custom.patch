@@ -167,7 +167,7 @@ diff --git a/Loop/View Controllers/StatusTableViewController.swift b/Loop/View C
  }
 +
 +// MARK: - Chart navigation gesture filtering
-+extension StatusTableViewController: UIGestureRecognizerDelegate {
++extension StatusTableViewController {
 +    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
 +        guard gestureRecognizer === chartPanGestureRecognizer
 +            || gestureRecognizer === chartResetGestureRecognizer
