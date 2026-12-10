@@ -281,7 +281,7 @@ jobs:
 
       # Upload to TestFlight
       - name: Fastlane upload to TestFlight
-        if: github.ref_name == 'main'
+        if: github.ref_name == 'main' || github.ref_name == 'upgrade-3.14.15'
         run: |
           set +e
 
