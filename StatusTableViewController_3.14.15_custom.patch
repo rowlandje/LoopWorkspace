@@ -161,14 +161,12 @@ diff --git a/Loop/View Controllers/StatusTableViewController.swift b/Loop/View C
          }
      }
  
-@@ -2308,3 +2383,30 @@
-         backgroundConfiguration?.cornerRadius = 0
+@@ -2081,6 +2156,30 @@
+     @objc private func stepActiveScenarioBackward() {
+         testingScenariosManager.stepActiveScenarioBackward { _ in }
      }
- }
 +
-+// MARK: - Chart navigation gesture filtering
-+extension StatusTableViewController {
-+    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
++    override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
 +        guard gestureRecognizer === chartPanGestureRecognizer
 +            || gestureRecognizer === chartResetGestureRecognizer
 +            || gestureRecognizer === chartDetailsDoubleTapGestureRecognizer else { return true }
@@ -184,11 +182,13 @@ diff --git a/Loop/View Controllers/StatusTableViewController.swift b/Loop/View C
 +        return true
 +    }
 +
-+    func gestureRecognizer(
++    override func gestureRecognizer(
 +        _ gestureRecognizer: UIGestureRecognizer,
 +        shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
 +    ) -> Bool {
 +        return gestureRecognizer === chartPanGestureRecognizer
 +            || otherGestureRecognizer === chartPanGestureRecognizer
 +    }
-+}
+ }
+ 
+ extension UIAlertController {
