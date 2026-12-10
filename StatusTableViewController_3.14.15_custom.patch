@@ -33,7 +33,7 @@ diff --git a/Loop/View Controllers/StatusTableViewController.swift b/Loop/View C
          }
      }
  
-@@ -415,26 +426,98 @@
+@@ -415,26 +426,129 @@
      
      private lazy var statusCharts = StatusChartsManager(colors: .primary, settings: .default, traitCollection: traitCollection)
  
@@ -42,10 +42,41 @@ diff --git a/Loop/View Controllers/StatusTableViewController.swift b/Loop/View C
 +    private var chartTimeOffset: TimeInterval = 0
 +    private let chartWindowHours = 8.0
 +    private let chartSwipeHours = 5.0
++    private final class ChartGestureDelegate: NSObject, UIGestureRecognizerDelegate {
++        weak var owner: StatusTableViewController?
++
++        init(owner: StatusTableViewController) {
++            self.owner = owner
++        }
++
++        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
++            guard let owner else { return false }
++            guard let indexPath = owner.tableView.indexPathForRow(at: gestureRecognizer.location(in: owner.tableView)),
++                  indexPath.section == Section.charts.rawValue else { return false }
++            if gestureRecognizer === owner.chartPanGestureRecognizer,
++               let pan = gestureRecognizer as? UIPanGestureRecognizer {
++                let velocity = pan.velocity(in: owner.tableView)
++                return abs(velocity.x) > abs(velocity.y)
++            }
++            return true
++        }
++
++        func gestureRecognizer(
++            _ gestureRecognizer: UIGestureRecognizer,
++            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
++        ) -> Bool {
++            guard let owner else { return false }
++            return gestureRecognizer === owner.chartPanGestureRecognizer
++                || otherGestureRecognizer === owner.chartPanGestureRecognizer
++        }
++    }
++
++    private lazy var chartGestureDelegate = ChartGestureDelegate(owner: self)
++
 +
 +    private lazy var chartPanGestureRecognizer: UIPanGestureRecognizer = {
 +        let gesture = UIPanGestureRecognizer(target: self, action: #selector(handleChartPan(_:)))
-+        gesture.delegate = self
++        gesture.delegate = chartGestureDelegate
 +        gesture.cancelsTouchesInView = false
 +        return gesture
 +    }()
@@ -54,7 +85,7 @@ diff --git a/Loop/View Controllers/StatusTableViewController.swift b/Loop/View C
 +    private lazy var chartResetGestureRecognizer: UITapGestureRecognizer = {
 +        let gesture = UITapGestureRecognizer(target: self, action: #selector(resetChartToNow(_:)))
 +        gesture.numberOfTouchesRequired = 2
-+        gesture.delegate = self
++        gesture.delegate = chartGestureDelegate
 +        gesture.cancelsTouchesInView = false
 +        return gesture
 +    }()
@@ -63,7 +94,7 @@ diff --git a/Loop/View Controllers/StatusTableViewController.swift b/Loop/View C
 +    private lazy var chartDetailsDoubleTapGestureRecognizer: UITapGestureRecognizer = {
 +        let gesture = UITapGestureRecognizer(target: self, action: #selector(openChartDetails(_:)))
 +        gesture.numberOfTapsRequired = 2
-+        gesture.delegate = self
++        gesture.delegate = chartGestureDelegate
 +        gesture.cancelsTouchesInView = false
 +        return gesture
 +    }()
@@ -142,7 +173,7 @@ diff --git a/Loop/View Controllers/StatusTableViewController.swift b/Loop/View C
      }
  
      override func reloadData(animated: Bool = false) {
-@@ -1348,16 +1431,8 @@
+@@ -1348,16 +1462,8 @@
                  }
              }
          case .charts:
@@ -161,34 +192,3 @@ diff --git a/Loop/View Controllers/StatusTableViewController.swift b/Loop/View C
          }
      }
  
-@@ -2081,6 +2156,30 @@
-     @objc private func stepActiveScenarioBackward() {
-         testingScenariosManager.stepActiveScenarioBackward { _ in }
-     }
-+
-+    override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-+        guard gestureRecognizer === chartPanGestureRecognizer
-+            || gestureRecognizer === chartResetGestureRecognizer
-+            || gestureRecognizer === chartDetailsDoubleTapGestureRecognizer else { return true }
-+
-+        guard let indexPath = tableView.indexPathForRow(at: gestureRecognizer.location(in: tableView)),
-+              indexPath.section == Section.charts.rawValue else { return false }
-+
-+        if gestureRecognizer === chartPanGestureRecognizer,
-+           let pan = gestureRecognizer as? UIPanGestureRecognizer {
-+            let velocity = pan.velocity(in: tableView)
-+            return abs(velocity.x) > abs(velocity.y)
-+        }
-+        return true
-+    }
-+
-+    override func gestureRecognizer(
-+        _ gestureRecognizer: UIGestureRecognizer,
-+        shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
-+    ) -> Bool {
-+        return gestureRecognizer === chartPanGestureRecognizer
-+            || otherGestureRecognizer === chartPanGestureRecognizer
-+    }
- }
- 
- extension UIAlertController {
